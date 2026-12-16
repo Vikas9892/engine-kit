@@ -1,2 +1,4 @@
 anthropic>=0.40
 pytest>=8
+openai>=1.40
+python-dotenv>=1.0
