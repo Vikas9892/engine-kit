@@ -21,3 +21,9 @@ def test_missing_mutton_on_2nd(store):
 def test_tomato_spike_on_3rd_only(store):
     assert ("m07", "cost_spike") in kinds(store, "03/12/2026")
     assert ("m07", "cost_spike") not in kinds(store, "01/12/2026")
+
+
+def test_half_off_replay_names_mutton_biryani(store):
+    replay = [f for f in FlagDetector(store, "03/12/2026").detect() if f.detail.startswith("Not recommended: 50% off")]
+    assert len(replay) == 1 and replay[0].item_id == "m02"
+    assert "current cost it loses ₹86 a plate" in replay[0].detail and "10% off" in replay[0].detail

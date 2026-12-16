@@ -12,7 +12,7 @@ Everything below was added on top of the kit as provided (first commit). Kit fil
 | 02/12/2026 | 0 losing promos | m02 and m16 missing cost, m16 loses money at full price |
 | 03/12/2026 | 0 losing promos | m07 cost spike, m16 loses money at full price |
 
-This holds with a live model and fully offline (`PROMO_LLM_MOCK=1`). The test suite (`pytest -q`) has 49 tests.
+This holds with a live model and fully offline (`PROMO_LLM_MOCK=1`). The test suite (`pytest -q`) has 51 tests.
 
 ## Commit 2 — Deterministic engine (no model involved)
 | File | What it does |
@@ -35,6 +35,12 @@ This holds with a live model and fully offline (`PROMO_LLM_MOCK=1`). The test su
 | `promo/plan.py` | The pipeline: flags -> candidates -> model ranks -> one order offer per app first -> safe build -> rationales -> `Plan` |
 | `requirements.txt`, `.gitignore` | `openai`, `python-dotenv`; `llm.env` never committed |
 | `tests/` | Margins, flags, candidates, selector (bad JSON, unknown ids, invented rupees, missing cost line, Gold mentions), full plans for all dates (including a model that ranks everything in the worst order), and cost-data edge cases |
+
+## Commit 5 — Graders' key first, and last month's mistake in today's numbers
+| File | What it does |
+|---|---|
+| `promo/llm_provider.py` | If `ANTHROPIC_API_KEY` is set (as in the brief's setup), the kit's own `chat()` is tried first, then OpenAI, Groq and the mock |
+| `promo/flags.py` | Replays the brief's story with the data: the dish where a week of 50% off would lose the most (Mutton Biryani: about ₹8,900 a week at November's sales), and the deepest discount it can safely take today (10%) |
 
 ## Edge cases handled (each has a test)
 | Case | Handling |

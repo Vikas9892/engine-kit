@@ -84,3 +84,13 @@ def test_template_never_cuts_a_sentence(store):
     rec = setup(store, None)[1][0].best
     text = d.template_rationale(rec, "x" * 700, 12.0)
     assert len(text) <= 600 and text.endswith(".")
+
+
+def test_anthropic_key_is_tried_first(monkeypatch):
+    from promo import llm as kit_llm, llm_provider
+    monkeypatch.delenv("PROMO_LLM_MOCK", raising=False)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
+    monkeypatch.setenv("OPEN_AI_API_KEY", "test")
+    monkeypatch.setattr(kit_llm, "_real_chat", lambda s, m, t, n: LLMResponse("{}", [], "end_turn"))
+    monkeypatch.setattr(llm_provider, "_openai_chat", lambda *a: (_ for _ in ()).throw(AssertionError("called")))
+    assert llm_provider.chat("sys", [{"role": "user", "content": "hi"}])[1] == "anthropic"

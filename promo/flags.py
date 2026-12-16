@@ -23,7 +23,31 @@ class FlagDetector:
                   for it in self.s.unknown_cost_items(self.date)]
         flags += [Flag(it, "policy", f"{self.s.name(it)} is on the owner's never-discount list; left out of every promo.")
                   for it in sorted(self.s.never_discount)]
-        return flags
+        return flags + self._half_off_replay()
+
+    def _half_off_replay(self) -> list[Flag]:
+        """Last month's mistake, in today's numbers: the dish where a week of 50% off would lose the most."""
+        weekly: dict[str, float] = {}
+        for it, cost in self.book.planning.items():
+            if cost is None or it in self.s.never_discount:
+                continue
+            loss = sum(max(0.0, -mg.item_margin(self.s.price(it), cost, self.s.fee(p), 50))
+                       * self.s.units_sold.get((p, it), 0) / self.s.sales_days for p in PLATFORMS)
+            if loss:
+                weekly[it] = loss * 7
+        if not weekly:
+            return []
+        it = max(weekly, key=weekly.get)
+        per_plate = -mg.item_margin(self.s.price(it), self.book.planning[it], self.s.fee("swiggy"), 50)
+        safe = [p for p in (50, 40, 30, 20, 10) if all(mg.passes_floor(
+            mg.item_margin(self.s.price(it), self.book.planning[it], self.s.fee(pl), p),
+            mg.paid_price(self.s.price(it), p), self.s.floor) for pl in PLATFORMS)]
+        return [Flag(it, "rejected_promo", f"Not recommended: 50% off {self.s.name(it)}. At its "
+                                           f"{'current' if self.book.today[it] is not None else 'last known'} cost it loses "
+                                           f"₹{per_plate:.0f} a plate on Swiggy; at last month's sales a week of it would "
+                                           f"lose about ₹{weekly[it]:,.0f}. "
+                                           + (f"The most it can safely take today is {safe[0]}% off." if safe
+                                              else "It cannot take any discount safely today."))]
 
     def _missing(self, it: str) -> list[Flag]:
         name = self.s.name(it)

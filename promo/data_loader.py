@@ -97,6 +97,10 @@ class DataStore:
 
     # --- sales ---
     @cached_property
+    def sales_days(self) -> int:
+        return len({r["date"] for r in self._read_csv("sales_last_30_days.csv")}) or 1
+
+    @cached_property
     def units_sold(self) -> dict[tuple[str, str], int]:
         """(platform, item) -> units sold in the last 30 days."""
         out: dict[tuple[str, str], int] = defaultdict(int)

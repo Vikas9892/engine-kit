@@ -1,12 +1,14 @@
-"""chat() with the same LLMResponse shape as promo/llm.py, backed by OpenAI, then Groq, then the kit's mock.
+"""chat() with the same LLMResponse shape as promo/llm.py: the kit's Anthropic wrapper when ANTHROPIC_API_KEY
+is set, then OpenAI, then Groq, then the kit's mock.
 
-Keys come from llm.env (OPEN_AI_API_KEY, Groq_API_KEY). promo/llm.py is left untouched.
+Keys come from the environment or llm.env (OPEN_AI_API_KEY, Groq_API_KEY). promo/llm.py is left untouched.
 Text-only: the planner asks for JSON in the prompt and validates it itself, so no tools are passed.
 """
 from __future__ import annotations
 
 import logging
 import os
+from functools import partial
 
 from dotenv import load_dotenv
 
@@ -22,21 +24,25 @@ for _p in LLM_ENV_PATHS:
         load_dotenv(_p, override=False)
 
 
-def _providers() -> list[tuple[str, str, str | None, str]]:
-    """(name, api key, base_url, model) for every provider with a key, in preference order."""
+def _providers() -> list[tuple[str, object]]:
+    """(name, call(system, messages)) for every provider with a key, in preference order."""
     if os.environ.get(FORCE_MOCK_VAR) == "1":
         return []
-    out = [("openai", os.environ.get(OPENAI_KEY_VAR), None, OPENAI_MODEL),
-           ("groq", os.environ.get(GROQ_KEY_VAR), GROQ_BASE_URL, GROQ_MODEL)]
-    return [p for p in out if p[1] and p[0] not in _dead]
+    out = []
+    if os.environ.get("ANTHROPIC_API_KEY"):   # the kit's own wrapper, as the brief's setup expects
+        out.append(("anthropic", lambda s, m: kit_llm._real_chat(s, m, None, LLM_MAX_TOKENS)))
+    for name, key, base_url, model in (("openai", os.environ.get(OPENAI_KEY_VAR), None, OPENAI_MODEL),
+                                       ("groq", os.environ.get(GROQ_KEY_VAR), GROQ_BASE_URL, GROQ_MODEL)):
+        if key:
+            out.append((name, partial(_openai_chat, key, base_url, model)))
+    return [p for p in out if p[0] not in _dead]
 
 
 def _is_permanent(e: Exception) -> bool:
-    """No credit, bad key or unknown model will not fix itself by retrying."""
-    from openai import AuthenticationError, NotFoundError, PermissionDeniedError, RateLimitError
-    if isinstance(e, (AuthenticationError, NotFoundError, PermissionDeniedError)):
+    """No credit, bad key, unknown model or missing SDK will not fix itself by retrying (either SDK)."""
+    if isinstance(e, ImportError) or type(e).__name__ in ("AuthenticationError", "NotFoundError", "PermissionDeniedError"):
         return True
-    return isinstance(e, RateLimitError) and "insufficient_quota" in str(e)
+    return "insufficient_quota" in str(e) or "credit balance" in str(e)
 
 
 def _openai_chat(key: str, base_url: str | None, model: str, system: str, messages: list) -> LLMResponse:
@@ -52,9 +58,9 @@ def _openai_chat(key: str, base_url: str | None, model: str, system: str, messag
 
 def chat(system: str, messages: list) -> tuple[LLMResponse, str]:
     """Returns (response, provider name). Falls through providers on any API error; never raises."""
-    for name, key, base_url, model in _providers():
+    for name, call in _providers():
         try:
-            return _openai_chat(key, base_url, model, system, messages), name
+            return call(system, messages), name
         except Exception as e:  # network, auth, bad model name: try the next provider
             if _is_permanent(e):
                 _dead.add(name)

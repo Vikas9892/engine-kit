@@ -45,7 +45,8 @@ this code**: the output is a proposal for the owner to approve.
   no copied fact labels.
 - A bad reply is retried once with the error. After that the code falls back (fixed priority for ranking,
   a template for rationales, per promo) and adds a flag saying so.
-- Providers: OpenAI first, then Groq (OpenAI-compatible), then the kit's offline mock. A provider with no
+- Providers: the kit's Anthropic wrapper when `ANTHROPIC_API_KEY` is set, then OpenAI, then Groq
+  (OpenAI-compatible), then the kit's offline mock. A provider with no
   credit, a bad key or an unknown model is skipped for the rest of the run; rate limits are retried with backoff.
 
 ## Architecture
@@ -80,6 +81,8 @@ set (softens or drops) -> model writes rationales from code facts -> `Plan`.
 - **03/12**: tomato is 2.5x, so Tomato Shorba's cost is up 43% (flagged) and its safe discount drops from 50%
   to 40%. Chicken and paneer also rise: Paneer Butter Masala drops from 30% to 20%, and Rogan Josh's loss
   grows from ₹11 to ₹15 a plate.
+- Every day the plan also replays the brief's story: 50% off Mutton Biryani would lose ₹84–86 a plate, about
+  ₹8,600–8,900 a week at November's sales; the most it can safely take is 10% off.
 - Ads are rejected every day: at the average dish margin (₹66–72) a ₹400 budget needs 5.6–6.1 extra orders,
   and the clicks should bring about 5.
 
