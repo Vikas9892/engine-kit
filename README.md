@@ -1,3 +1,27 @@
+# Promo Planner Agent — Submission
+
+`plan(date)` proposes the promos Bombay Tiffin Co. can safely run that day on Swiggy and Zomato, with a
+rationale per promo and flags for the owner to review. **Code computes every rupee; the model only ranks
+pre-vetted safe options and writes the rationales**, and every reply it gives is validated.
+
+- **What changed from the kit:** [CHANGES.md](CHANGES.md)
+- **Design, rules and what changes between dates:** [docs/DESIGN.md](docs/DESIGN.md)
+
+```bash
+pip install -r requirements.txt
+export PYTHONIOENCODING=utf-8               # Windows consoles: check.py prints ₹
+python -m promo.plan 03/12/2026             # the plan as JSON
+python check.py 03/12/2026                  # passes for 01/12, 02/12 and 03/12/2026
+pytest -q                                   # 49 tests, model always mocked
+PROMO_LLM_MOCK=1 python check.py 02/12/2026 # fully offline
+```
+Model keys (optional) go in a git-ignored `llm.env` next to the project: `OPEN_AI_API_KEY=...`, `Groq_API_KEY=...`.
+Without them the plan still comes out, using the code fallback.
+
+---
+
+# Original brief
+
 # Promo Planner Agent — peer coding round (75 min)
 
 ## The situation
